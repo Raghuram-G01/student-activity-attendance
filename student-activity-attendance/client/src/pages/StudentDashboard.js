@@ -3,8 +3,8 @@ import { Doughnut } from 'react-chartjs-2';
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js';
 import Layout from '../components/shared/Layout';
 import StatCard from '../components/shared/StatCard';
-import QRScanner from '../components/QRScanner';
 import api from '../utils/api';
+import { isDemoMode, MOCK_ATTENDANCE, MOCK_ACTIVITIES } from '../utils/mockData';
 import toast from 'react-hot-toast';
 
 ChartJS.register(ArcElement, Tooltip, Legend);
@@ -12,52 +12,43 @@ ChartJS.register(ArcElement, Tooltip, Legend);
 export default function StudentDashboard() {
   const [attendance, setAttendance] = useState([]);
   const [activities, setActivities] = useState([]);
-  const [showScanner, setShowScanner] = useState(false);
 
   useEffect(() => {
+    if (isDemoMode()) {
+      // Filter attendance for Alice (student demo user)
+      setAttendance(MOCK_ATTENDANCE.filter(r => r.student._id === '3'));
+      setActivities(MOCK_ACTIVITIES);
+      return;
+    }
     Promise.all([api.get('/attendance/my'), api.get('/activities')])
       .then(([a, act]) => { setAttendance(a.data); setActivities(act.data); })
       .catch(() => toast.error('Failed to load data'));
   }, []);
 
   const presentCount = attendance.filter(r => ['present', 'late'].includes(r.status)).length;
-  const absentCount = attendance.filter(r => r.status === 'absent').length;
-  const percentage = attendance.length ? ((presentCount / attendance.length) * 100).toFixed(1) : 0;
+  const absentCount  = attendance.filter(r => r.status === 'absent').length;
+  const percentage   = attendance.length ? ((presentCount / attendance.length) * 100).toFixed(1) : 0;
 
   const chartData = {
     labels: ['Present', 'Absent'],
     datasets: [{ data: [presentCount, absentCount], backgroundColor: ['#4F46E5', '#EF4444'], borderWidth: 0 }],
   };
 
-  const pending = activities.filter(a =>
-    a.status === 'published' && !a.submissions?.some(s => s.student === 'me')
-  );
+  const pending = activities.filter(a => a.status === 'published');
 
   return (
     <Layout>
       <h2 className="text-2xl font-bold text-gray-800 mb-6">Student Dashboard</h2>
 
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
-        <StatCard label="Attendance %" value={`${percentage}%`} icon="📊"
-          color={percentage < 75 ? 'red' : 'green'} />
-        <StatCard label="Classes Present" value={presentCount} icon="✅" color="green" />
-        <StatCard label="Pending Activities" value={pending.length} icon="📋" color="yellow" />
+        <StatCard label="Attendance %" value={`${percentage}%`} icon="📊" color={percentage < 75 ? 'red' : 'green'} />
+        <StatCard label="Classes Present"    value={presentCount}    icon="✅" color="green"  />
+        <StatCard label="Pending Activities" value={pending.length}  icon="📋" color="yellow" />
       </div>
 
       <div className="grid lg:grid-cols-2 gap-6">
         <div className="card">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="font-semibold text-gray-700">Attendance Summary</h3>
-            <button onClick={() => setShowScanner(s => !s)} className="btn-primary text-xs py-1.5">
-              {showScanner ? 'Close Scanner' : '📷 Scan QR'}
-            </button>
-          </div>
-          {showScanner && (
-            <QRScanner onClose={() => setShowScanner(false)} onSuccess={() => {
-              setShowScanner(false);
-              api.get('/attendance/my').then(r => setAttendance(r.data));
-            }} />
-          )}
+          <h3 className="font-semibold text-gray-700 mb-4">Attendance Summary</h3>
           {attendance.length > 0 ? (
             <div className="flex items-center gap-6">
               <div className="w-40"><Doughnut data={chartData} /></div>

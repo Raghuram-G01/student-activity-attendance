@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import Layout from '../components/shared/Layout';
 import api from '../utils/api';
+import { isDemoMode, MOCK_COURSES, MOCK_ATTENDANCE } from '../utils/mockData';
 import toast from 'react-hot-toast';
 
 const STATUS_OPTIONS = ['present', 'absent', 'late', 'excused'];
@@ -15,6 +16,12 @@ export default function AttendancePage() {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    if (isDemoMode()) {
+      const course = MOCK_COURSES.find(c => c._id === courseId) || MOCK_COURSES[0];
+      setCourse(course);
+      setRecords(course.students.map(s => ({ studentId: s._id, name: s.name, rollNumber: s.rollNumber, status: 'present' })));
+      return;
+    }
     api.get(`/courses/${courseId}`).then(res => {
       setCourse(res.data);
       setRecords(res.data.students.map(s => ({ studentId: s._id, name: s.name, rollNumber: s.rollNumber, status: 'present' })));
@@ -22,7 +29,7 @@ export default function AttendancePage() {
   }, [courseId]);
 
   useEffect(() => {
-    if (!courseId || !date) return;
+    if (isDemoMode() || !courseId || !date) return;
     api.get(`/attendance/course/${courseId}?date=${date}`).then(res => {
       const existing = res.data;
       setRecords(prev => prev.map(r => {
@@ -39,24 +46,29 @@ export default function AttendancePage() {
 
   const saveAttendance = async () => {
     setSaving(true);
+    if (isDemoMode()) {
+      setTimeout(() => { toast.success('Attendance saved! (demo)'); setSaving(false); }, 500);
+      return;
+    }
     try {
       await api.post('/attendance/mark-manual', { courseId, date, records });
       toast.success('Attendance saved!');
     } catch {
       toast.error('Failed to save attendance');
-    } finally {
-      setSaving(false);
-    }
+    } finally { setSaving(false); }
   };
 
   const generateQR = async () => {
+    if (isDemoMode()) {
+      setQrData({ qrDataURL: `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=demo-token`, expiresAt: Date.now() + 600000 });
+      toast.success('QR code generated (demo)');
+      return;
+    }
     try {
       const res = await api.post('/attendance/generate-qr', { courseId, date });
       setQrData(res.data);
       toast.success('QR code generated (valid 10 min)');
-    } catch {
-      toast.error('Failed to generate QR');
-    }
+    } catch { toast.error('Failed to generate QR'); }
   };
 
   return (
