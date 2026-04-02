@@ -1,6 +1,10 @@
 import axios from 'axios';
 
-const api = axios.create({ baseURL: '/api' });
+// In production (Vercel), API routes are on the same domain.
+// In local dev, proxy in package.json forwards /api → localhost:5000
+const api = axios.create({
+  baseURL: process.env.REACT_APP_API_URL || '/api',
+});
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('token');
